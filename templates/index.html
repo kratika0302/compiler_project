@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Compiler — JIIT</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #0d0f14;
+    --surface:   #131720;
+    --card:      #1a1f2e;
+    --border:    #252d40;
+    --accent:    #4f8ef7;
+    --accent2:   #7c3aed;
+    --green:     #22d3a0;
+    --yellow:    #f5c542;
+    --red:       #f87171;
+    --muted:     #4a5578;
+    --text:      #e2e8f0;
+    --text-dim:  #8892a4;
+    --mono:      'JetBrains Mono', monospace;
+    --sans:      'Syne', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── subtle grid background ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 48px 48px;
+    opacity: 0.25;
+    pointer-events: none;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(13,15,20,0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 60px;
+  }
+
+  .logo {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .logo-icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 13px; font-weight: 700; color: #fff;
+  }
+  .logo-text { font-size: 15px; font-weight: 700; letter-spacing: 0.04em; }
+  .logo-sub  { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+  .badge {
+    font-family: var(--mono); font-size: 10px; font-weight: 500;
+    background: rgba(79,142,247,0.12); color: var(--accent);
+    border: 1px solid rgba(79,142,247,0.25);
+    padding: 3px 10px; border-radius: 99px;
+  }
+
+  /* ── MAIN LAYOUT ── */
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+  .hero h1 {
+    font-size: clamp(28px, 4vw, 44px);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero p {
+    margin-top: 12px;
+    font-family: var(--mono); font-size: 13px; color: var(--text-dim);
+  }
+
+  /* ── INPUT CARD ── */
+  .input-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 32px;
+  }
+
+  .input-label {
+    font-family: var(--mono); font-size: 11px; font-weight: 500;
+    color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.1em;
+    margin-bottom: 10px;
+  }
+
+  .input-row {
+    display: flex; gap: 12px; align-items: stretch;
+  }
+
+  .expr-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-family: var(--mono); font-size: 16px; font-weight: 500;
+    color: var(--text);
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .expr-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(79,142,247,0.12);
+  }
+  .expr-input::placeholder { color: var(--muted); }
+
+  .compile-btn {
+    padding: 14px 28px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none; border-radius: 10px;
+    font-family: var(--sans); font-size: 14px; font-weight: 700;
+    color: #fff; cursor: pointer;
+    white-space: nowrap;
+    transition: opacity .2s, transform .1s;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .compile-btn:hover   { opacity: .9; }
+  .compile-btn:active  { transform: scale(.97); }
+  .compile-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* samples */
+  .samples {
+    margin-top: 14px;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  }
+  .samples-label { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .sample-chip {
+    font-family: var(--mono); font-size: 11px;
+    background: var(--surface); color: var(--text-dim);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 10px; cursor: pointer;
+    transition: border-color .15s, color .15s;
+  }
+  .sample-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* symbol table note */
+  .sym-note {
+    margin-top: 14px;
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+    background: rgba(79,142,247,0.06); border: 1px solid rgba(79,142,247,0.15);
+    border-radius: 8px; padding: 10px 14px;
+    display: none;
+  }
+  .sym-note.visible { display: block; }
+  .sym-note span { color: var(--accent); }
+
+  /* ── ERROR BANNER ── */
+  .error-banner {
+    background: rgba(248,113,113,0.08); border: 1px solid rgba(248,113,113,0.3);
+    border-radius: 12px; padding: 16px 20px;
+    margin-bottom: 28px; display: none;
+  }
+  .error-banner.visible { display: flex; gap: 12px; align-items: flex-start; }
+  .error-phase {
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    background: rgba(248,113,113,0.2); color: var(--red);
+    padding: 2px 8px; border-radius: 4px; white-space: nowrap; margin-top: 1px;
+  }
+  .error-msg { font-family: var(--mono); font-size: 13px; color: var(--red); }
+
+  /* ── PHASES GRID ── */
+  .phases { display: none; }
+  .phases.visible { display: block; }
+
+  .phases-header {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 20px;
+  }
+  .phases-title { font-size: 18px; font-weight: 700; }
+  .success-pill {
+    font-family: var(--mono); font-size: 10px; font-weight: 600;
+    background: rgba(34,211,160,0.12); color: var(--green);
+    border: 1px solid rgba(34,211,160,0.25);
+    padding: 3px 10px; border-radius: 99px;
+  }
+
+  .phase-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+  }
+
+  /* wide cards */
+  .phase-card.wide { grid-column: 1 / -1; }
+
+  .phase-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden;
+    animation: fadeUp .35s ease both;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .phase-card:nth-child(1) { animation-delay: .05s; }
+  .phase-card:nth-child(2) { animation-delay: .10s; }
+  .phase-card:nth-child(3) { animation-delay: .15s; }
+  .phase-card:nth-child(4) { animation-delay: .20s; }
+  .phase-card:nth-child(5) { animation-delay: .25s; }
+  .phase-card:nth-child(6) { animation-delay: .30s; }
+
+  .phase-head {
+    padding: 14px 18px;
+    display: flex; align-items: center; gap: 10px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.02);
+  }
+  .phase-num {
+    width: 24px; height: 24px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    flex-shrink: 0;
+  }
+  .p1 .phase-num { background: rgba(245,197,66,.15); color: var(--yellow); }
+  .p2 .phase-num { background: rgba(79,142,247,.15); color: var(--accent); }
+  .p3 .phase-num { background: rgba(124,58,237,.15); color: #a78bfa; }
+  .p4 .phase-num { background: rgba(34,211,160,.15); color: var(--green); }
+  .p5 .phase-num { background: rgba(251,146,60,.15); color: #fb923c; }
+  .p6 .phase-num { background: rgba(244,63,94,.15);  color: #fb7185; }
+
+  .phase-name { font-size: 13px; font-weight: 700; }
+  .phase-desc { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-left: auto; }
+
+  .phase-body { padding: 16px 18px; }
+
+  /* token pills */
+  .token-list { display: flex; flex-wrap: wrap; gap: 7px; }
+  .token-pill {
+    font-family: var(--mono); font-size: 11px;
+    padding: 4px 10px; border-radius: 6px;
+    border: 1px solid transparent;
+  }
+  .tok-INT, .tok-FLOAT       { background: rgba(245,197,66,.08); color: var(--yellow); border-color: rgba(245,197,66,.2); }
+  .tok-IDENTIFIER            { background: rgba(79,142,247,.08); color: var(--accent); border-color: rgba(79,142,247,.2); }
+  .tok-PLUS,.tok-MINUS,
+  .tok-MUL,.tok-DIV          { background: rgba(34,211,160,.08); color: var(--green); border-color: rgba(34,211,160,.2); }
+  .tok-LPAREN,.tok-RPAREN    { background: rgba(124,58,237,.08); color: #a78bfa; border-color: rgba(124,58,237,.2); }
+  .tok-ASSIGN                { background: rgba(251,146,60,.08); color: #fb923c; border-color: rgba(251,146,60,.2); }
+
+  /* AST */
+  .ast-box {
+    font-family: var(--mono); font-size: 13px;
+    color: var(--accent); line-height: 1.6;
+    white-space: pre-wrap; word-break: break-all;
+  }
+
+  /* symbol table */
+  .sym-table { width: 100%; border-collapse: collapse; }
+  .sym-table th, .sym-table td {
+    font-family: var(--mono); font-size: 12px;
+    padding: 7px 12px; text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .sym-table th { color: var(--muted); font-weight: 500; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
+  .sym-table td:first-child { color: var(--accent); }
+  .sym-table td:last-child  { color: var(--green); }
+
+  /* code blocks */
+  .code-block {
+    font-family: var(--mono); font-size: 12px;
+    line-height: 1.8;
+    color: var(--text-dim);
+  }
+  .code-line {
+    display: flex; gap: 16px;
+    padding: 2px 0;
+  }
+  .code-line:hover { background: rgba(255,255,255,.03); }
+  .code-lno { color: var(--muted); width: 20px; text-align: right; flex-shrink: 0; user-select: none; }
+  .code-text { color: var(--text); }
+
+  /* keyword colouring for target code */
+  .kw-load  { color: var(--yellow); }
+  .kw-store { color: #fb923c; }
+  .kw-op    { color: var(--green); }
+  .kw-reg   { color: #a78bfa; }
+  .kw-val   { color: var(--accent); }
+
+  /* ── FOOTER ── */
+  footer {
+    text-align: center; padding: 32px;
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── SPINNER ── */
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,.2);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .6s linear infinite;
+    display: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .compile-btn.loading .spinner { display: block; }
+  .compile-btn.loading .btn-label { display: none; }
+
+  /* responsive */
+  @media (max-width: 600px) {
+    .input-row { flex-direction: column; }
+    header { padding: 0 16px; }
+    main   { padding: 24px 16px 60px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">MC</div>
+    <div>
+      <div class="logo-text">Mini Compiler</div>
+      <div class="logo-sub">21B12CS316 · JIIT · B.Tech CSE</div>
+    </div>
+  </div>
+  <div class="badge">6 Phases</div>
+</header>
+
+<!-- MAIN -->
+<main>
+
+  <!-- HERO -->
+  <div class="hero">
+    <h1>Arithmetic Expression<br>Compiler</h1>
+    <p>Lexical → Syntax → Semantic → IR → Optimize → Target Code</p>
+  </div>
+
+  <!-- INPUT CARD -->
+  <div class="input-card">
+    <div class="input-label">Enter Expression</div>
+    <div class="input-row">
+      <input
+        id="exprInput"
+        class="expr-input"
+        type="text"
+        placeholder="e.g.  a = (3 + 5) * 2"
+        autocomplete="off" spellcheck="false"
+      />
+      <button class="compile-btn" id="compileBtn" onclick="runCompile()">
+        <span class="btn-label">▶ Compile</span>
+        <div class="spinner"></div>
+      </button>
+    </div>
+
+    <div class="samples">
+      <span class="samples-label">Try:</span>
+      <span class="sample-chip" onclick="loadSample('3 + 5 * 2')">3 + 5 * 2</span>
+      <span class="sample-chip" onclick="loadSample('(3 + 5) * 2')">(3 + 5) * 2</span>
+      <span class="sample-chip" onclick="loadSample('a = 10 + 5')">a = 10 + 5</span>
+      <span class="sample-chip" onclick="loadSample('b = a * 2 - 4')">b = a * 2 − 4</span>
+      <span class="sample-chip" onclick="loadSample('c = 4 * 3 + 2')">c = 4 * 3 + 2</span>
+      <span class="sample-chip" onclick="loadSample('2.5 * (4.0 - 1.5)')">2.5 * (4.0 − 1.5)</span>
+      <span class="sample-chip" onclick="loadSample('x + 1')" style="color:var(--red);border-color:rgba(248,113,113,.3)">⚠ x + 1</span>
+      <span class="sample-chip" onclick="loadSample('10 / 0')"  style="color:var(--red);border-color:rgba(248,113,113,.3)">⚠ 10 / 0</span>
+    </div>
+
+    <div class="sym-note" id="symNote">
+      Symbol table carries forward: <span id="symList">—</span>
+    </div>
+  </div>
+
+  <!-- ERROR BANNER -->
+  <div class="error-banner" id="errorBanner">
+    <div class="error-phase" id="errorPhase"></div>
+    <div class="error-msg"   id="errorMsg"></div>
+  </div>
+
+  <!-- PHASES OUTPUT -->
+  <div class="phases" id="phasesOut">
+    <div class="phases-header">
+      <div class="phases-title">Compilation Output</div>
+      <div class="success-pill">✓ Compiled Successfully</div>
+    </div>
+    <div class="phase-grid" id="phaseGrid"></div>
+  </div>
+
+</main>
+
+<footer>
+  Devanshi Srivastava · Raunak Kheshwani · Kratika Tekwani · Shivank Yadav &nbsp;|&nbsp; Guide: Ankit Saini Sir
+</footer>
+
+<script>
+  let globalSymbolTable = {};
+
+  function loadSample(expr) {
+    document.getElementById('exprInput').value = expr;
+    document.getElementById('exprInput').focus();
+  }
+
+  function setLoading(on) {
+    const btn = document.getElementById('compileBtn');
+    btn.classList.toggle('loading', on);
+    btn.disabled = on;
+  }
+
+  function showError(phase, msg) {
+    const b = document.getElementById('errorBanner');
+    document.getElementById('errorPhase').textContent = phase;
+    document.getElementById('errorMsg').textContent   = msg;
+    b.classList.add('visible');
+    document.getElementById('phasesOut').classList.remove('visible');
+  }
+
+  function hideError() {
+    document.getElementById('errorBanner').classList.remove('visible');
+  }
+
+  function updateSymNote() {
+    const note = document.getElementById('symNote');
+    const keys = Object.keys(globalSymbolTable);
+    if (keys.length === 0) { note.classList.remove('visible'); return; }
+    note.classList.add('visible');
+    document.getElementById('symList').textContent =
+      keys.map(k => `${k}: ${globalSymbolTable[k]}`).join(',  ');
+  }
+
+  function makeLine(text, i) {
+    // syntax-highlight pseudo-assembly
+    const keywords = {
+      'LOAD':  'kw-load', 'LOADI': 'kw-load', 'STORE': 'kw-store',
+      'ADD':   'kw-op',   'SUB':   'kw-op',    'MUL':   'kw-op', 'DIV': 'kw-op'
+    };
+    let display = text;
+    const kw = text.trim().split(/\s+/)[0];
+    const cls = keywords[kw] || '';
+    const highlighted = text.replace(/(R[01])/g, '<span class="kw-reg">$1</span>')
+                             .replace(/\b(\d+\.?\d*)\b/g, '<span class="kw-val">$1</span>');
+
+    const line = document.createElement('div');
+    line.className = 'code-line';
+    line.innerHTML = `<span class="code-lno">${i + 1}</span>`
+                   + `<span class="code-text ${cls}">${highlighted}</span>`;
+    return line;
+  }
+
+  async function runCompile() {
+    const expr = document.getElementById('exprInput').value.trim();
+    if (!expr) return;
+
+    setLoading(true);
+    hideError();
+
+    let data;
+    try {
+      const res = await fetch('/compile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expression: expr, symbol_table: globalSymbolTable })
+      });
+      data = await res.json();
+    } catch (e) {
+      showError('Network', 'Could not reach the server.');
+      setLoading(false);
+      return;
+    }
+
+    setLoading(false);
+
+    if (!data.success) {
+      showError(data.error.phase, data.error.message);
+      return;
+    }
+
+    // Update global symbol table
+    globalSymbolTable = data.symbol_table || {};
+    updateSymNote();
+
+    const p = data.phases;
+    const grid = document.getElementById('phaseGrid');
+    grid.innerHTML = '';
+
+    // ── Phase 1: Tokens ──────────────────────────────────
+    const c1 = makeCard('p1', '1', 'Lexical Analysis', 'Tokenizer');
+    const tl = document.createElement('div'); tl.className = 'token-list';
+    for (const tok of p.lexical) {
+      const pill = document.createElement('span');
+      pill.className = `token-pill tok-${tok.type}`;
+      pill.textContent = tok.value;
+      pill.title = tok.type;
+      tl.appendChild(pill);
+    }
+    c1.body.appendChild(tl);
+    grid.appendChild(c1.card);
+
+    // ── Phase 2: AST ─────────────────────────────────────
+    const c2 = makeCard('p2', '2', 'Syntax Analysis', 'AST');
+    const ast = document.createElement('div'); ast.className = 'ast-box';
+    ast.textContent = p.syntax;
+    c2.body.appendChild(ast);
+    grid.appendChild(c2.card);
+
+    // ── Phase 3: Symbol Table ────────────────────────────
+    const c3 = makeCard('p3', '3', 'Semantic Analysis', 'Symbol Table');
+    const syms = p.semantic.symbol_table;
+    if (Object.keys(syms).length === 0) {
+      const ok = document.createElement('div');
+      ok.style.cssText = 'font-family:var(--mono);font-size:12px;color:var(--green)';
+      ok.textContent = '✓ Passed — no variables in scope';
+      c3.body.appendChild(ok);
+    } else {
+      const tbl = document.createElement('table'); tbl.className = 'sym-table';
+      tbl.innerHTML = '<thead><tr><th>Variable</th><th>Type</th></tr></thead>';
+      const tb = document.createElement('tbody');
+      for (const [k, v] of Object.entries(syms)) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${k}</td><td>${v}</td>`;
+        tb.appendChild(tr);
+      }
+      tbl.appendChild(tb);
+      c3.body.appendChild(tbl);
+    }
+    grid.appendChild(c3.card);
+
+    // ── Phase 4: Intermediate Code ───────────────────────
+    const c4 = makeCard('p4', '4', 'Intermediate Code', '3-Address');
+    const ic = document.createElement('div'); ic.className = 'code-block';
+    p.intermediate.forEach((ln, i) => ic.appendChild(makeLine(ln, i)));
+    c4.body.appendChild(ic);
+    grid.appendChild(c4.card);
+
+    // ── Phase 5: Optimized ───────────────────────────────
+    const c5 = makeCard('p5', '5', 'Code Optimization', 'Const Folding');
+    const oc = document.createElement('div'); oc.className = 'code-block';
+    p.optimized.forEach((ln, i) => oc.appendChild(makeLine(ln, i)));
+    c5.body.appendChild(oc);
+    grid.appendChild(c5.card);
+
+    // ── Phase 6: Target Code (wide) ──────────────────────
+    const c6 = makeCard('p6', '6', 'Target Code', 'Pseudo Assembly');
+    c6.card.classList.add('wide');
+    const tc = document.createElement('div'); tc.className = 'code-block';
+    p.target.forEach((ln, i) => tc.appendChild(makeLine(ln, i)));
+    c6.body.appendChild(tc);
+    grid.appendChild(c6.card);
+
+    document.getElementById('phasesOut').classList.add('visible');
+    document.getElementById('phasesOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function makeCard(cls, num, name, desc) {
+    const card = document.createElement('div');
+    card.className = `phase-card ${cls}`;
+
+    const head = document.createElement('div'); head.className = 'phase-head';
+    const numEl = document.createElement('div'); numEl.className = 'phase-num'; numEl.textContent = num;
+    const nameEl = document.createElement('div'); nameEl.className = 'phase-name'; nameEl.textContent = name;
+    const descEl = document.createElement('div'); descEl.className = 'phase-desc'; descEl.textContent = desc;
+    head.appendChild(numEl); head.appendChild(nameEl); head.appendChild(descEl);
+
+    const body = document.createElement('div'); body.className = 'phase-body';
+    card.appendChild(head); card.appendChild(body);
+    return { card, body };
+  }
+
+  // Enter key support
+  document.getElementById('exprInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') runCompile();
+  });
+</script>
+</body>
+</html>
